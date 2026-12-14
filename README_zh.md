@@ -124,6 +124,20 @@ CGO_ENABLED=0 go build -ldflags="-s -w" -o qcom-hw-tun .
 
 ---
 
+## 实测数据（Fibocom FG150-AE / 高通 SDX55）
+
+测试环境：无 SIM 卡拆机 **Fibocom FG150-AE**（高通 SDX55，单核 ARMv7 Cortex-A7 @ 1.555 GHz，253 MB 内存，Linux 4.14.117，USB 3.0 `super-speed` RNDIS 模式）：
+
+| 测试项目 | 实测结果 | 说明 |
+| --- | --- | --- |
+| **50 MB 全链路回环转发（调优前）** | `4.19 MB/s`（`33.5 Mbps`） | 宿主机 → USB RNDIS → 模组 `sing-box` → 宿主机中继 `:10880` |
+| **50 MB 全链路回环转发（调优后）** | **`79.0 MB/s`（`662.6 Mbps`）** | **提升约 18.8×**（锁定 `performance` 频率、1 MB TCP 缓冲、保留 Windows 自动调窗、内核态 `REDIRECT :7891`） |
+| **VLESS + REALITY 节点延迟** | **`276 ms`** | 自动同步宿主机时钟 + `IP_UNICAST_IF` 物理网卡单跳直出 |
+| **浏览器零配置透明代理验证** | **通过（`HTTP 200`）** | 无头 Edge（`--no-proxy-server`）透明打开 `google.com`（258 KB DOM）与 `youtube.com` 首页完整渲染 |
+| **模组运行资源占用与温度** | `sing-box` 约 18 MB RSS，26–27 °C | 剩余内存约 56 / 253 MB |
+
+---
+
 ## 单核 Cortex-A7（SDX55）性能建议
 
 - **加密套件优先选择 ChaCha20-Poly1305 而非 AES-GCM**：ARMv7 Cortex-A7 不具备 ARMv8 AES 硬件指令集，Go 软算 AES 较慢，带 NEON 优化的 ChaCha20 性能明显更高。

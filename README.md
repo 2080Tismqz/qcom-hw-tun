@@ -124,6 +124,20 @@ CGO_ENABLED=0 go build -ldflags="-s -w" -o qcom-hw-tun .
 
 ---
 
+## Benchmarks (Fibocom FG150-AE / Qualcomm SDX55)
+
+Measured on a bare **Fibocom FG150-AE** (Qualcomm SDX55, single-core ARMv7 Cortex-A7 @ 1.555 GHz, 253 MB RAM, Linux 4.14.117, USB 3.0 `super-speed` RNDIS, no SIM card):
+
+| Test Item | Result | Notes |
+| --- | --- | --- |
+| **50 MB Full-Chain Loopback (Before Tuning)** | `4.19 MB/s` (`33.5 Mbps`) | Host → USB RNDIS → Modem `sing-box` → Host Relay `:10880` |
+| **50 MB Full-Chain Loopback (After Tuning)** | **`79.0 MB/s` (`662.6 Mbps`)** | **~18.8× faster** (`performance` governor, 1 MB TCP buffers, Windows auto-tuning preserved, kernel `REDIRECT :7891`) |
+| **VLESS + REALITY Node Latency** | **`276 ms`** | Direct physical NIC via `IP_UNICAST_IF` + auto UTC clock sync |
+| **Zero-Config Browser Transparent Access** | **Pass (`HTTP 200`)** | Verified with headless Microsoft Edge (`--no-proxy-server`) loading `google.com` (258 KB DOM) and `youtube.com` |
+| **Modem Runtime Footprint** | ~18 MB RSS (`sing-box`), ~26–27 °C | ~56 MB free / 253 MB total RAM |
+
+---
+
 ## Performance Tips for Single-Core Cortex-A7 (SDX55)
 
 - **Prefer ChaCha20-Poly1305 over AES-GCM**: ARMv7 Cortex-A7 lacks ARMv8 AES crypto instructions; ChaCha20 with NEON is significantly faster in Go.
