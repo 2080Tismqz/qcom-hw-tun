@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Qcom HW-TUN</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --bd:#30363d; --tx:#e6edf3; --sub:#8b949e; --ok:#3fb950; --err:#f85149; --acc:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--tx); }
+  .wrap { max-width:960px; margin:0 auto; padding:20px 16px 40px; }
+  header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:18px; }
+  h1 { margin:0; font-size:20px; display:flex; align-items:center; gap:10px; }
+  .badge { font-size:12px; padding:3px 10px; border-radius:999px; font-weight:600; background:#21262d; color:var(--sub); }
+  .badge.on { background:rgba(63,185,80,.18); color:var(--ok); border:1px solid rgba(63,185,80,.4); }
+  .badge.off { background:rgba(248,81,73,.18); color:var(--err); border:1px solid rgba(248,81,73,.4); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:12px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .stat-k { font-size:12px; color:var(--sub); margin-bottom:4px; }
+  .stat-v { font-size:16px; font-weight:600; word-break:break-all; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  button { background:#21262d; color:var(--tx); border:1px solid var(--bd); border-radius:7px; padding:8px 14px; font-size:13px; font-weight:600; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.primary { background:#1f6feb; border-color:#388bfd; color:#fff; }
+  button.danger { background:rgba(248,81,73,.15); border-color:rgba(248,81,73,.5); color:#ff7b72; }
+  input, select, textarea { background:#0d1117; color:var(--tx); border:1px solid var(--bd); border-radius:7px; padding:8px 10px; font-size:13px; }
+  textarea { width:100%; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; min-height:260px; line-height:1.45; }
+  label { font-size:12px; color:var(--sub); display:flex; flex-direction:column; gap:4px; }
+  .title { font-size:14px; font-weight:600; margin:0 0 10px; display:flex; justify-content:space-between; align-items:center; }
+  pre { background:#0d1117; border:1px solid var(--bd); border-radius:7px; padding:10px; overflow:auto; max-height:240px; font-size:12px; margin:0; color:#c9d1d9; }
+  .toast { position:fixed; bottom:18px; right:18px; background:#1f6feb; color:#fff; padding:10px 16px; border-radius:8px; font-size:13px; display:none; z-index:99; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Qcom HW-TUN <span id="sbBadge" class="badge">加载中...</span></h1>
+    <div class="row">
+      <button class="primary" onclick="act('start')">启动</button>
+      <button onclick="act('restart')">重启内核</button>
+      <button class="danger" onclick="act('stop')">停止</button>
+      <button onclick="refreshAll()">刷新</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card" style="margin:0"><div class="stat-k">sing-box 内核</div><div id="vVer" class="stat-v">-</div></div>
+    <div class="card" style="margin:0"><div class="stat-k">硬件 TUN (tun0)</div><div id="vTun" class="stat-v">-</div></div>
+    <div class="card" style="margin:0"><div class="stat-k">USB 网卡 / 宿主机</div><div id="vUsb" class="stat-v">-</div></div>
+    <div class="card" style="margin:0"><div class="stat-k">TUN 流量 (RX / TX)</div><div id="vTraffic" class="stat-v">-</div></div>
+    <div class="card" style="margin:0"><div class="stat-k">内存 / 温度</div><div id="vSys" class="stat-v">-</div></div>
+  </div>
+
+  <div class="card">
+    <div class="title"><span>快捷模式：宿主机上游代理桥接（生成 TUN + 混合代理 7890）</span><span style="font-size:12px;color:var(--sub)">Clash API: :9090</span></div>
+    <div class="row">
+      <label>上游类型
+        <select id="uType">
+          <option value="socks">SOCKS5 (宿主机代理)</option>
+          <option value="http">HTTP (宿主机代理)</option>
+          <option value="direct">Direct (直连测试)</option>
+        </select>
+      </label>
+      <label>上游主机 IP
+        <input id="uHost" placeholder="192.168.225.100" style="width:155px">
+      </label>
+      <label>端口
+        <input id="uPort" type="number" value="2080" style="width:95px">
+      </label>
+      <label>USB DHCP 网关模式
+        <select id="uGw">
+          <option value="0">安全模式 (仅分配IP, 不接管宿主机默认路由)</option>
+          <option value="1">硬件网关模式 (下发默认网关+DNS, 即插即用透明TUN)</option>
+        </select>
+      </label>
+      <button class="primary" style="margin-top:16px" onclick="applyBridge()">应用并重启</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title">
+      <span>sing-box 完整配置 (config.json)</span>
+      <div class="row">
+        <button onclick="loadConfig()">重新读取</button>
+        <button class="primary" onclick="saveConfig()">校验并保存重启</button>
+      </div>
+    </div>
+    <textarea id="cfgBox" spellcheck="false"></textarea>
+  </div>
+
+  <div class="card">
+    <div class="title">
+      <span>实时日志 / 路由表</span>
+      <div class="row">
+        <button onclick="loadLogs()">sing-box 日志</button>
+        <button onclick="loadRoutes()">IP / 路由 / NAT</button>
+      </div>
+    </div>
+    <pre id="logBox">加载中...</pre>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+const api = (a, opt) => fetch('/cgi-bin/api.sh?action=' + a, opt);
+function toast(msg, err) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = err ? '#da3633' : '#1f6feb';
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 3200);
+}
+function fmtBytes(b) {
+  b = Number(b) || 0;
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(2) + ' MB';
+}
+async function loadStatus() {
+  try {
+    const d = await (await api('status')).json();
+    const b = document.getElementById('sbBadge');
+    b.textContent = d.running ? ('运行中 PID ' + d.pid) : '已停止';
+    b.className = 'badge ' + (d.running ? 'on' : 'off');
+    document.getElementById('vVer').textContent = (d.version || 'sing-box').replace('sing-box version ', 'v');
+    document.getElementById('vTun').textContent = d.tun_ip || '未创建';
+    document.getElementById('vUsb').textContent = (d.usb_dev || '-') + ' ' + (d.usb_ip || '') + (d.peer_ip ? (' / Peer ' + d.peer_ip) : '');
+    document.getElementById('vTraffic').textContent = fmtBytes(d.tun_rx) + ' / ' + fmtBytes(d.tun_tx);
+    document.getElementById('vSys').textContent = d.mem_free_mb + '/' + d.mem_total_mb + ' MB · ' + d.temp_c + '°C';
+    if (!window._initForm) {
+      window._initForm = true;
+      document.getElementById('uType').value = d.upstream_type || 'socks';
+      document.getElementById('uHost').value = d.upstream_host || d.peer_ip || '192.168.225.100';
+      document.getElementById('uPort').value = d.upstream_port || 2080;
+      document.getElementById('uGw').value = d.dhcp_gw || '0';
+    }
+  } catch (e) { toast('状态获取失败: ' + e, true); }
+}
+async function act(a) {
+  const r = await (await api(a)).json();
+  toast(r.msg || r.error, !r.ok);
+  setTimeout(refreshAll, 800);
+}
+async function loadConfig() {
+  const txt = await (await api('get_config')).text();
+  document.getElementById('cfgBox').value = txt;
+}
+async function saveConfig() {
+  const body = document.getElementById('cfgBox').value;
+  const r = await (await api('save_config', { method:'POST', body })).json();
+  toast(r.ok ? r.msg : ('校验失败: ' + r.error), !r.ok);
+  if (r.ok) setTimeout(refreshAll, 900);
+}
+async function applyBridge() {
+  const payload = {
+    type: document.getElementById('uType').value,
+    host: document.getElementById('uHost').value.trim(),
+    port: parseInt(document.getElementById('uPort').value, 10) || 2080,
+    dhcp_gw: document.getElementById('uGw').value
+  };
+  const r = await (await api('apply_bridge', { method:'POST', body: JSON.stringify(payload) })).json();
+  toast(r.ok ? r.msg : ('应用失败: ' + r.error), !r.ok);
+  if (r.ok) { await loadConfig(); setTimeout(refreshAll, 900); }
+}
+async function loadLogs() {
+  document.getElementById('logBox').textContent = await (await api('logs')).text();
+}
+async function loadRoutes() {
+  document.getElementById('logBox').textContent = await (await api('routes')).text();
+}
+async function refreshAll() { await loadStatus(); await loadLogs(); }
+loadConfig();
+refreshAll();
+setInterval(loadStatus, 5000);
+</script>
+</body>
+</html>

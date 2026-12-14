@@ -1,0 +1,18 @@
+# Binaries & release artifacts
+release/
+dist/
+*.exe
+*.deb
+*-linux-amd64
+*-linux-arm64
+
+# User config & secrets
+nodes.json
+*.env.local
+.env
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

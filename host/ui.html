@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Qcom HW-TUN</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --card-soft: #f8fafc;
+    --bd: #e5e9f0;
+    --tx: #0f172a;
+    --sub: #64748b;
+    --ok: #059669;
+    --ok-bg: #ecfdf5;
+    --warn: #d97706;
+    --err: #dc2626;
+    --err-bg: #fef2f2;
+    --acc: #2563eb;
+    --acc-hover: #1d4ed8;
+    --shadow: 0 1px 2px rgba(15,23,42,.04), 0 4px 12px rgba(15,23,42,.03);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--tx);
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1020px; margin: 0 auto; padding: 24px 20px 56px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 14px; margin-bottom: 20px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, #2563eb, #3b82f6);
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 15px; box-shadow: 0 3px 10px rgba(37,99,235,.25);
+  }
+  h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.2px; }
+  .sub-title { font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .badge {
+    font-size: 12px; padding: 4px 11px; border-radius: 999px; font-weight: 600;
+    background: #eef2f6; color: var(--sub); border: 1px solid var(--bd);
+  }
+  .badge.on { background: var(--ok-bg); color: var(--ok); border-color: #a7f3d0; }
+  .badge.off { background: var(--err-bg); color: var(--err); border-color: #fecaca; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card {
+    background: var(--card); border: 1px solid var(--bd); border-radius: 14px;
+    padding: 16px 18px; margin-bottom: 14px; box-shadow: var(--shadow);
+  }
+  .stat { padding: 14px 16px; margin: 0; }
+  .stat-k { font-size: 12px; color: var(--sub); margin-bottom: 6px; }
+  .stat-v { font-size: 15px; font-weight: 700; color: var(--tx); word-break: break-all; }
+
+  .tabs {
+    display: inline-flex; gap: 4px; background: #e9eef5; padding: 4px;
+    border-radius: 11px; margin-bottom: 16px;
+  }
+  .tab {
+    background: transparent; color: var(--sub); border: none; border-radius: 8px;
+    padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; transition: .15s;
+  }
+  .tab:hover { color: var(--tx); }
+  .tab.active {
+    background: #fff; color: var(--acc);
+    box-shadow: 0 1px 3px rgba(15,23,42,.08);
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button {
+    background: #fff; color: var(--tx); border: 1px solid var(--bd);
+    border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: .15s;
+  }
+  button:hover { background: var(--card-soft); border-color: #cbd5e1; }
+  button.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
+  button.primary:hover { background: var(--acc-hover); }
+  button.success { background: var(--ok); border-color: var(--ok); color: #fff; }
+  button.danger { background: var(--err-bg); border-color: #fecaca; color: var(--err); }
+  button.danger:hover { background: #fee2e2; }
+  button.sm { padding: 4px 10px; font-size: 12px; border-radius: 7px; }
+
+  input, select, textarea {
+    background: var(--card-soft); color: var(--tx); border: 1px solid var(--bd);
+    border-radius: 9px; padding: 9px 12px; font-size: 13px; outline: none; transition: .15s;
+  }
+  input:focus, select:focus, textarea:focus {
+    background: #fff; border-color: var(--acc); box-shadow: 0 0 0 3px rgba(37,99,235,.12);
+  }
+  textarea { width: 100%; font-family: "Cascadia Code", Consolas, ui-monospace, monospace; line-height: 1.5; }
+  label { font-size: 12px; color: var(--sub); font-weight: 600; display: flex; flex-direction: column; gap: 6px; }
+  .title {
+    font-size: 15px; font-weight: 700; margin: 0 0 12px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+  }
+  .hint { font-size: 12px; color: var(--sub); font-weight: 400; }
+
+  .node-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 12px; margin-top: 8px; }
+  .node-card {
+    background: var(--card-soft); border: 1px solid var(--bd); border-radius: 12px;
+    padding: 13px 14px; cursor: pointer; transition: .15s;
+  }
+  .node-card:hover { background: #fff; border-color: #93c5fd; box-shadow: 0 4px 12px rgba(37,99,235,.08); transform: translateY(-1px); }
+  .node-card.selected {
+    background: var(--ok-bg); border-color: #34d399;
+    box-shadow: 0 0 0 1px #34d399, 0 4px 12px rgba(5,150,105,.08);
+  }
+  .node-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .node-name { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .proto {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    padding: 2px 8px; border-radius: 6px; background: #eff6ff; color: var(--acc); border: 1px solid #dbeafe;
+  }
+  .node-meta { font-size: 12px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 10px; }
+  .node-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .delay { font-size: 12px; font-weight: 700; color: var(--sub); }
+  .delay.fast { color: var(--ok); }
+  .delay.med { color: var(--warn); }
+  .delay.bad { color: var(--err); }
+
+  pre {
+    background: #f8fafc; border: 1px solid var(--bd); border-radius: 10px;
+    padding: 12px; overflow: auto; max-height: 260px; font-size: 12px;
+    margin: 0; color: #334155; font-family: "Cascadia Code", Consolas, monospace;
+  }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #fff;
+    padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 500;
+    display: none; z-index: 99; max-width: 420px; box-shadow: 0 8px 24px rgba(15,23,42,.18);
+  }
+  a.link { color: var(--acc); text-decoration: none; font-size: 13px; font-weight: 600; }
+  a.link:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">5G</div>
+      <div>
+        <h1>Qcom HW-TUN</h1>
+        <div class="sub-title">USB 硬件 sing-box 代理与透明网关控制台</div>
+      </div>
+      <span id="devBadge" class="badge">检测中...</span>
+    </div>
+    <div class="row">
+      <button id="btnPower" class="success" onclick="togglePower()" style="padding:9px 18px;font-size:14px">▶ 启动代理并接管</button>
+      <button id="btnTakeover" onclick="toggleTakeover()">路由接管: 关</button>
+      <button onclick="devAct('restart')">重启内核</button>
+      <a class="link" href="http://192.168.225.1:8080" target="_blank">设备原生页 ↗</a>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card stat"><div class="stat-k">当前使用节点</div><div id="vActive" class="stat-v">-</div></div>
+    <div class="card stat"><div class="stat-k">宿主机共享中继 (:10880)</div><div id="vRelay" class="stat-v">-</div></div>
+    <div class="card stat"><div class="stat-k">硬件 TUN / 混合代理</div><div id="vTun" class="stat-v">-</div></div>
+    <div class="card stat"><div class="stat-k">中继流量 (上行 / 下行)</div><div id="vTraffic" class="stat-v">-</div></div>
+    <div class="card stat"><div class="stat-k">模组剩余内存 / 温度</div><div id="vSys" class="stat-v">-</div></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('nodes', this)">节点切换 & 导入</button>
+    <button class="tab" onclick="switchTab('bridge', this)">网卡与桥接设置</button>
+    <button class="tab" onclick="switchTab('adv', this)">配置与日志</button>
+  </div>
+
+  <div id="tab-nodes" class="panel active">
+    <div class="card">
+      <div class="title">
+        <span>快速导入节点 / 订阅</span>
+        <span class="hint">支持 vless / vmess / trojan / ss / hy2 / socks / Base64 或 http(s) 订阅链接</span>
+      </div>
+      <textarea id="importBox" rows="3" placeholder="直接粘贴一条或多条分享链接，或粘贴 https://... 订阅链接"></textarea>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" onclick="importNodes(false)">导入并同步到模组</button>
+        <button onclick="importNodes(true)">覆盖导入</button>
+        <button onclick="testAllDelays()">一键测速</button>
+        <button onclick="syncNodes()">重新同步</button>
+        <input id="searchNode" placeholder="搜索节点名称或地址..." oninput="renderNodes()" style="margin-left:auto;width:200px">
+        <button class="danger sm" onclick="clearNodes()">清空</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="title">
+        <span>节点列表 <span class="hint" style="margin-left:6px">点击卡片无重启毫秒切换</span></span>
+        <span id="nodeCount" class="hint">0 个节点</span>
+      </div>
+      <div id="nodeGrid" class="node-grid"></div>
+    </div>
+  </div>
+
+  <div id="tab-bridge" class="panel">
+    <div class="card">
+      <div class="title">
+        <span>宿主机出站网卡 & 共享中继</span>
+        <span class="hint">模组通过宿主机内置中继 (:10880) 获取外网，强绑物理网卡防回环</span>
+      </div>
+      <div class="row">
+        <label>宿主机出站物理网卡
+          <select id="outIp" style="width:220px">
+            <option value="">自动 (跟随系统路由)</option>
+          </select>
+        </label>
+        <label>串联本机代理（使用导入节点直出请留空；借用本机代理填 127.0.0.1:2080）
+          <input id="chainAddr" placeholder="留空直连物理网卡，或填 127.0.0.1:2080" style="width:290px">
+        </label>
+        <label>宿主机 USB IP
+          <input id="hostIp" placeholder="192.168.225.x" style="width:145px">
+        </label>
+        <label>USB DHCP 网关模式
+          <select id="dhcpGw">
+            <option value="1">透明硬件网关模式 (下发网关 + DNS，Windows 显示已联网)</option>
+            <option value="0">安全模式 (仅提供 :7890 与 TUN，不下发默认网关)</option>
+          </select>
+        </label>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button class="primary" onclick="saveRelayOnly()">保存出站网卡 / 串联设置（保留已导入节点）</button>
+        <button onclick="bindHost()">应用为纯宿主机代理桥接（重置模组为单中继）</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-adv" class="panel">
+    <div class="card">
+      <div class="title">
+        <span>模组 sing-box 配置 (config.json)</span>
+        <div class="row">
+          <button onclick="loadConfig()">读取</button>
+          <button class="primary" onclick="saveConfig()">校验并保存重启</button>
+        </div>
+      </div>
+      <textarea id="cfgBox" rows="12" spellcheck="false"></textarea>
+    </div>
+    <div class="card">
+      <div class="title">
+        <span>模组实时日志 / 路由表</span>
+        <div class="row">
+          <button onclick="loadLogs()">sing-box 日志</button>
+          <button onclick="loadRoutes()">IP / 路由 / NAT</button>
+        </div>
+      </div>
+      <pre id="logBox">加载中...</pre>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+let allNodes = [], activeNode = 'host-relay', delays = {}, takeoverOn = false;
+
+function toast(msg, err) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = err ? '#dc2626' : '#0f172a';
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 3500);
+}
+function fmtB(b) {
+  b = Number(b) || 0;
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(2) + ' MB';
+}
+function switchTab(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'adv') { loadConfig(); loadLogs(); }
+}
+async function loadStatus() {
+  try {
+    const d = await (await fetch('/api/host/status')).json();
+    const b = document.getElementById('devBadge');
+    if (d.device_online && d.device) {
+      b.textContent = d.device.running ? ('在线 · PID ' + d.device.pid) : '在线 · 内核已停';
+      b.className = 'badge ' + (d.device.running ? 'on' : 'off');
+      document.getElementById('vTun').textContent = (d.device.tun_ip || '-') + ' · :7890';
+      document.getElementById('vSys').textContent = d.device.mem_free_mb + '/' + d.device.mem_total_mb + ' MB · ' + d.device.temp_c + '°C';
+    } else {
+      b.textContent = '未检测到模组';
+      b.className = 'badge off';
+      document.getElementById('vTun').textContent = '离线';
+      document.getElementById('vSys').textContent = '-';
+    }
+    const r = d.relay || {};
+    document.getElementById('vRelay').textContent = (r.running ? '运行中' : '未启动') + (r.chain ? (' → ' + r.chain) : (r.out_ip ? (' → ' + r.out_ip) : ' (直连)'));
+    document.getElementById('vTraffic').textContent = fmtB(r.bytes_up) + ' / ' + fmtB(r.bytes_down) + ' (' + (r.active_conns || 0) + ')';
+    takeoverOn = !!d.takeover;
+    const devRunning = !!(d.device_online && d.device && d.device.running);
+    window._powerOn = takeoverOn || devRunning;
+    const bp = document.getElementById('btnPower');
+    if (takeoverOn) {
+      bp.textContent = '■ 停止代理并恢复直连';
+      bp.className = 'danger';
+    } else {
+      bp.textContent = '▶ 启动代理并接管';
+      bp.className = 'success';
+    }
+    const bt = document.getElementById('btnTakeover');
+    bt.textContent = takeoverOn ? '路由接管: 开' : '路由接管: 关';
+    bt.className = takeoverOn ? 'primary' : '';
+    if (!window._init) {
+      window._init = true;
+      const sel = document.getElementById('outIp');
+      (d.host_ifaces || []).forEach(it => {
+        const o = document.createElement('option');
+        o.value = it.ip;
+        o.textContent = it.name + ' (' + it.ip + ')';
+        sel.appendChild(o);
+      });
+      if (r.out_ip) sel.value = r.out_ip;
+      if (d.host_usb_ip) document.getElementById('hostIp').value = d.host_usb_ip;
+      if (r.chain) document.getElementById('chainAddr').value = r.chain;
+      if (d.device && d.device.dhcp_gw) document.getElementById('dhcpGw').value = d.device.dhcp_gw;
+    }
+  } catch (e) {}
+}
+async function loadNodes() {
+  const d = await (await fetch('/api/nodes')).json();
+  allNodes = d.nodes || [];
+  activeNode = d.active || 'host-relay';
+  document.getElementById('vActive').textContent = activeNode;
+  renderNodes();
+}
+function renderNodes() {
+  const q = (document.getElementById('searchNode').value || '').toLowerCase();
+  const grid = document.getElementById('nodeGrid');
+  const list = [
+    ...allNodes,
+    { name: 'host-relay', type: 'relay', server: '宿主机共享中继 / 本机代理', port: 10880, builtin: true }
+  ].filter(n => !q || n.name.toLowerCase().includes(q) || (n.server || '').toLowerCase().includes(q));
+  document.getElementById('nodeCount').textContent = allNodes.length + ' 个导入节点 + 1 个宿主机中继';
+  grid.innerHTML = list.map(n => {
+    const sel = n.name === activeNode ? 'selected' : '';
+    const dl = delays[n.name];
+    let dlHtml = '<span class="delay">未测速</span>';
+    if (dl === 'testing') dlHtml = '<span class="delay">测速中...</span>';
+    else if (typeof dl === 'number') {
+      const cls = dl > 0 ? (dl < 250 ? 'fast' : (dl < 800 ? 'med' : 'bad')) : 'bad';
+      dlHtml = `<span class="delay ${cls}">${dl > 0 ? (dl + ' ms') : '超时'}</span>`;
+    }
+    const delBtn = n.builtin ? '' : `<button class="sm danger" onclick="event.stopPropagation();delNode('${esc(n.name)}')">删除</button>`;
+    return `<div class="node-card ${sel}" onclick="selectNode('${esc(n.name)}')">
+      <div class="node-top">
+        <div class="node-name" title="${esc(n.name)}">${esc(n.name)}</div>
+        <span class="proto">${esc(n.type)}</span>
+      </div>
+      <div class="node-meta">${esc(n.server)}:${n.port}</div>
+      <div class="node-foot">
+        ${dlHtml}
+        <div class="row" style="gap:6px">
+          <button class="sm" onclick="event.stopPropagation();testDelay('${esc(n.name)}')">测速</button>
+          ${delBtn}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+async function importNodes(replace) {
+  const text = document.getElementById('importBox').value.trim();
+  if (!text) return toast('请先粘贴节点链接或订阅地址', true);
+  toast('正在解析并同步到模组...');
+  const r = await (await fetch('/api/nodes/import', { method:'POST', body: JSON.stringify({ text, replace }) })).json();
+  toast(r.ok ? r.msg : ('失败: ' + r.error), !r.ok);
+  if (r.nodes) { allNodes = r.nodes; activeNode = r.active || 'host-relay'; document.getElementById('vActive').textContent = activeNode; renderNodes(); }
+  if (r.ok) document.getElementById('importBox').value = '';
+}
+async function syncNodes() {
+  const r = await (await fetch('/api/nodes/sync', { method:'POST' })).json();
+  toast(r.ok ? r.msg : ('同步失败: ' + r.error), !r.ok);
+}
+async function selectNode(name) {
+  const r = await (await fetch('/api/nodes/select', { method:'POST', body: JSON.stringify({ name }) })).json();
+  toast(r.ok ? r.msg : ('切换失败: ' + r.error), !r.ok);
+  if (r.ok) { activeNode = name; document.getElementById('vActive').textContent = name; renderNodes(); }
+}
+async function delNode(name) {
+  const r = await (await fetch('/api/nodes/delete', { method:'POST', body: JSON.stringify({ name }) })).json();
+  allNodes = r.nodes || []; activeNode = r.active || 'host-relay';
+  document.getElementById('vActive').textContent = activeNode;
+  renderNodes();
+  toast('已删除节点并同步');
+}
+async function clearNodes() {
+  if (!confirm('确认清空所有已导入节点？')) return;
+  const r = await (await fetch('/api/nodes/delete', { method:'POST', body: JSON.stringify({ clear: true }) })).json();
+  allNodes = []; activeNode = 'host-relay';
+  document.getElementById('vActive').textContent = activeNode;
+  renderNodes();
+  toast('已清空节点');
+}
+async function testDelay(name) {
+  delays[name] = 'testing'; renderNodes();
+  const r = await (await fetch('/api/nodes/delay?name=' + encodeURIComponent(name))).json();
+  delays[name] = r.ok ? Number(r.delay) : -1;
+  renderNodes();
+}
+async function testAllDelays() {
+  const names = [...allNodes.map(n => n.name), 'host-relay'];
+  for (const n of names) testDelay(n);
+}
+async function togglePower() {
+  const turnOn = !takeoverOn;
+  toast(turnOn ? '正在启动模组并开启全机接管...' : '正在停止代理并恢复直连路由...');
+  const r = await (await fetch('/api/host/power', { method:'POST', body: JSON.stringify({ on: turnOn }) })).json();
+  toast(r.ok ? r.msg : r.error, !r.ok);
+  setTimeout(loadStatus, 500);
+}
+async function toggleTakeover() {
+  const r = await (await fetch('/api/host/takeover', { method:'POST', body: JSON.stringify({ enable: !takeoverOn }) })).json();
+  toast(r.ok ? r.msg : r.error, !r.ok);
+  loadStatus();
+}
+async function devAct(a) {
+  const r = await (await fetch('/api/device?action=' + a)).json();
+  toast(r.msg || r.error, !r.ok);
+  setTimeout(loadStatus, 800);
+}
+async function bindHost() {
+  const payload = {
+    out_ip: document.getElementById('outIp').value,
+    chain: document.getElementById('chainAddr').value.trim(),
+    host_ip: document.getElementById('hostIp').value.trim(),
+    dhcp_gw: document.getElementById('dhcpGw').value
+  };
+  const r = await (await fetch('/api/host/bind', { method:'POST', body: JSON.stringify(payload) })).json();
+  toast(r.ok ? '已应用桥接设置并重启模组内核' : ('失败: ' + r.error), !r.ok);
+  setTimeout(loadStatus, 900);
+}
+async function saveRelayOnly() {
+  const r = await (await fetch('/api/host/relay', { method:'POST', body: JSON.stringify({ chain: document.getElementById('chainAddr').value.trim(), out_ip: document.getElementById('outIp').value }) })).json();
+  toast(r.ok ? '已更新宿主机中继出站设置' : r.error, !r.ok);
+  loadStatus();
+}
+async function loadConfig() { document.getElementById('cfgBox').value = await (await fetch('/api/device?action=get_config')).text(); }
+async function saveConfig() {
+  const r = await (await fetch('/api/device?action=save_config', { method:'POST', body: document.getElementById('cfgBox').value })).json();
+  toast(r.ok ? r.msg : ('校验失败: ' + r.error), !r.ok);
+}
+async function loadLogs() { document.getElementById('logBox').textContent = await (await fetch('/api/device?action=logs')).text(); }
+async function loadRoutes() { document.getElementById('logBox').textContent = await (await fetch('/api/device?action=routes')).text(); }
+
+loadStatus();
+loadNodes();
+setInterval(loadStatus, 4000);
+</script>
+</body>
+</html>

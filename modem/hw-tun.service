@@ -1,0 +1,13 @@
+[Unit]
+Description=Qcom HW-TUN sing-box Hardware Proxy Appliance
+After=network.target
+
+[Service]
+Type=forking
+ExecStartPre=/bin/sh -c 'setenforce 0 2>/dev/null || true'
+ExecStart=/data/hw_tun/start.sh boot
+ExecStop=/data/hw_tun/start.sh stop
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
